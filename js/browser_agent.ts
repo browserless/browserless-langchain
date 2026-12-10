@@ -41,7 +41,7 @@ if (!String(result).includes("Example Domain")) {
   throw new Error("Session state was not preserved between calls");
 }
 
-// --- full ReAct loop with all 10 tools ---
+// --- full ReAct loop with every Browserless tool ---
 const agent = createReactAgent({
   llm: new ChatAnthropic({ model: "claude-sonnet-4-6" }),
   tools,
