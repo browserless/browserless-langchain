@@ -13,7 +13,7 @@ The hosted endpoint at `https://mcp.browserless.io/mcp` exposes its tools, auto-
 | | `smartscraper`, `search`, `map`, `crawl`, `export`, `performance`, `function` | `agent`, `skill` |
 | Use case | Single-shot scraping, research, data extraction | Multi-turn browser automation, ReAct loops with persistent browser state |
 
-> **Multi-turn agent in Python**: bind tools inside `async with client.session(...)` to keep the same MCP session across calls — see [`python/README.md`](./python/README.md#note-on-python-session-handling). The JS adapter does this automatically.
+> **Multi-turn agent**: Each `browserless_agent` call is one-shot by default. Set `keepSessionAlive: true` on the first call, pass the returned `sessionId` on every later call, and close the browser when finished. See [`python/README.md`](./python/README.md#note-on-python-session-handling).
 
 ## Python
 

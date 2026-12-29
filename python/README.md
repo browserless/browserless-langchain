@@ -24,17 +24,9 @@ Get a Browserless token at [account.browserless.io](https://account.browserless.
 
 ### Note on Python session handling
 
-`langchain-mcp-adapters` opens a **fresh** MCP `ClientSession` per `tool.ainvoke()` call by default — see the [adapter README](https://github.com/langchain-ai/langchain-mcp-adapters#streamable-http). That works for stateless tools, but for multi-turn `browserless_agent` flows you need to bind tools to a long-lived session:
+Each `browserless_agent` call is one-shot by default. Set `keepSessionAlive: true` on the first call, pass the returned `sessionId` on every later call, and close the browser when finished.
 
-```python
-async with client.session("browserless") as session:
-    tools = await load_mcp_tools(session)
-    # ... all agent calls go inside this block
-```
-
-Without it, each `ainvoke()` opens a fresh `Mcp-Session-Id`, the load balancer routes to a different browser, and state is lost between steps. `browser_agent.ipynb` shows the correct pattern.
-
-The JS adapter does not have this requirement — see `../js/browser_agent.ts`.
+`browser_agent.ipynb` shows this pattern. The notebook binds its tools to one MCP session with `client.session(...)`, but the browser itself is identified by `sessionId`, not by the MCP connection. The JS example in `../js/browser_agent.ts` uses the same pattern.
 
 ## Run
 

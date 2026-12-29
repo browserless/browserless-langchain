@@ -1,11 +1,9 @@
 /**
- * Tier 2 — multi-turn browser agent. Requires Phase 1 deploy:
- *   - browserless-mcp PR #49 (stateful HTTP)
- *   - load-balancer PR #59 (sticky LB by Mcp-Session-Id)
- *   - LangChain JS adapter propagating Mcp-Session-Id between calls
+ * Tier 2: multi-turn browser agent.
  *
- * Until those land, set BROWSERLESS_MCP_URL=https://dev-mcp.browserless.io/mcp to
- * verify against the dev environment, or skip this script.
+ * Each browserless_agent call is one-shot by default. Set keepSessionAlive
+ * on the first call, pass the returned sessionId on later calls, and close
+ * the browser when finished.
  */
 import { MultiServerMCPClient } from "@langchain/mcp-adapters";
 import { createReactAgent } from "@langchain/langgraph/prebuilt";
@@ -30,20 +28,41 @@ console.log(tools.map((t) => t.name));
 // --- direct multi-turn proof: state must survive across calls ---
 const agentTool = tools.find((t) => t.name === "browserless_agent")!;
 
-await agentTool.invoke({ method: "goto", params: { url: "https://example.com" } });
-await agentTool.invoke({ method: "snapshot" });
-const result = await agentTool.invoke({
-  method: "text",
-  params: { selector: "h1" },
+const first = await agentTool.invoke({
+  rationale: "Opening the example page",
+  keepSessionAlive: true,
+  method: "goto",
+  params: { url: "https://example.com" },
 });
-console.log("h1 text:", result);
-if (!String(result).includes("Example Domain")) {
-  throw new Error("Session state was not preserved between calls");
+const sessionId = JSON.stringify(first).match(/sessionId:\s*(s:[0-9A-Za-z-]+)/)?.[1];
+if (!sessionId) {
+  await client.close();
+  throw new Error("No sessionId returned; was keepSessionAlive set?");
+}
+
+try {
+  await agentTool.invoke({ rationale: "Reading the page snapshot", method: "snapshot", sessionId });
+  const result = await agentTool.invoke({
+    rationale: "Reading the page title",
+    method: "evaluate",
+    params: { content: "document.title" },
+    sessionId,
+  });
+  console.log("page title:", result);
+  if (!JSON.stringify(result).includes("Example Domain")) {
+    throw new Error("Session state was not preserved between calls");
+  }
+} finally {
+  await agentTool.invoke({ rationale: "Closing the browser", method: "close", sessionId });
 }
 
 // --- full ReAct loop with every Browserless tool ---
 const agent = createReactAgent({
   llm: new ChatAnthropic({ model: "claude-sonnet-4-6" }),
+  prompt:
+    "Sessions are one-shot by default. Set keepSessionAlive to true on your first " +
+    "browserless_agent call and pass the returned sessionId on every later call. " +
+    "Close the browser with the close method when you are done.",
   tools,
 });
 
